@@ -1,5 +1,5 @@
 ARG BINFMT_IMAGE
-FROM --platform=$BUILDPLATFORM golang:1.26.10-trixie AS runner
+FROM --platform=$BUILDPLATFORM golang:1.26.11-trixie AS runner
 WORKDIR /src
 COPY upstream/ ./
 COPY patches/ /patches/
@@ -13,7 +13,7 @@ ARG TARGETOS
 ARG TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -tags netgo,osusergo \
-      -ldflags '-s -w -X code.forgejo.org/forgejo/runner/v13/internal/pkg/ver.version=v13.2.2' \
+      -ldflags '-s -w -X code.forgejo.org/forgejo/runner/v13/internal/pkg/ver.version=v13.3.0' \
       -o /bin/forgejo-runner .
 FROM $BINFMT_IMAGE AS binfmt
 
