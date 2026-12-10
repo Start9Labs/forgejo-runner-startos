@@ -7,6 +7,9 @@ import {
   vmJobState,
   vmPreparationState,
   vmPoolState,
+  incusEnv,
+  INCUS_DIR,
+  INCUS_SUBPATH,
 } from '../runtime'
 import { sdk } from './sdk'
 import { i18n } from './i18n'
@@ -27,10 +30,7 @@ import {
   installLocalHosts,
   forgejoConnection,
   incusArchitecture,
-  incusEnv,
   ROOT_CA_PATH,
-  INCUS_DIR,
-  INCUS_SUBPATH,
 } from './utils'
 
 export const main = sdk.setupMain(async ({ effects }) => {
@@ -258,7 +258,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   let backendEnv: Record<string, string>
   let preparationEnv: Record<string, string>
   if (backend === 'incus') {
-    backendEnv = incusEnv(store.incus)
+    backendEnv = incusEnv(store.incus, 'forgejo-runner')
     preparationEnv = backendEnv
   } else {
     const resources = vmResources(store.capacity)

@@ -1,6 +1,7 @@
 import { VersionInfo, IMPOSSIBLE, FileHelper, z } from '@start9labs/start-sdk'
 import { storeJson } from '../fileModels/store.json'
 import { sdk } from '../sdk'
+import { legacyExecution } from '../../runtime'
 
 const legacyStore = FileHelper.json(
   { base: sdk.volumes.main, subpath: './store.json' },
@@ -107,9 +108,8 @@ export const current = VersionInfo.of({
   migrations: {
     up: async ({ effects }) => {
       const store = await legacyStore.read().once()
-      if (store && !store.execution && store.virtualization === false) {
-        await storeJson.merge(effects, { execution: 'container' })
-      }
+      const execution = store && legacyExecution(store)
+      if (execution) await storeJson.merge(effects, { execution })
     },
     down: IMPOSSIBLE,
   },

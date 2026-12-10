@@ -1,6 +1,7 @@
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
-import { incusDefaults, storeJson } from '../fileModels/store.json'
+import { storeJson } from '../fileModels/store.json'
+import { INCUS_DEFAULTS, INCUS_NAME_PATTERN, isIncusName } from '../../runtime'
 import {
   runnerInput,
   runnerLabels,
@@ -10,9 +11,7 @@ import {
   vmDiskSize,
   remoteForgejoUrl,
   incusAddress,
-  incusName,
   enrollIncus,
-  INCUS_NAME_PATTERN,
 } from '../utils'
 
 const { Value, Variants, InputSpec } = sdk
@@ -47,7 +46,7 @@ const incusSpec = InputSpec.of({
     name: i18n('Project'),
     description: i18n('The Incus project that holds job VMs and images.'),
     required: true,
-    default: incusDefaults.project,
+    default: INCUS_DEFAULTS.project,
     patterns: [incusNamePattern],
   }),
   profile: Value.text({
@@ -56,7 +55,7 @@ const incusSpec = InputSpec.of({
       'The Incus profile applied to job VMs. It must provide a root disk and a network with outbound internet access.',
     ),
     required: true,
-    default: incusDefaults.profile,
+    default: INCUS_DEFAULTS.profile,
     patterns: [incusNamePattern],
   }),
   storagePool: Value.text({
@@ -80,7 +79,7 @@ const incusSpec = InputSpec.of({
   cpuCores: Value.number({
     name: i18n('CPU Cores per Job'),
     required: true,
-    default: incusDefaults.cpuCores,
+    default: INCUS_DEFAULTS.cpuCores,
     min: 1,
     max: 256,
     integer: true,
@@ -88,7 +87,7 @@ const incusSpec = InputSpec.of({
   memoryGiB: Value.number({
     name: i18n('Memory per Job'),
     required: true,
-    default: incusDefaults.memoryGiB,
+    default: INCUS_DEFAULTS.memoryGiB,
     min: 1,
     max: 1024,
     integer: true,
@@ -97,7 +96,7 @@ const incusSpec = InputSpec.of({
   diskGiB: Value.number({
     name: i18n('Disk per Job'),
     required: true,
-    default: incusDefaults.diskGiB,
+    default: INCUS_DEFAULTS.diskGiB,
     min: 8,
     max: 4096,
     integer: true,
@@ -184,7 +183,7 @@ export const configure = sdk.Action.withInput(
         settings.storagePool ?? '',
         settings.network ?? '',
       ]
-      if (!names.every(incusName)) {
+      if (!names.every(isIncusName)) {
         throw new Error(incusNamePattern.description)
       }
       const url = incusAddress(settings.url ?? '')
