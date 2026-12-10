@@ -45,6 +45,11 @@ export const incusSettingsShape = z.looseObject({
 export type IncusSettings = z.infer<typeof incusSettingsShape>
 export const INCUS_DEFAULTS = incusSettingsShape.parse({})
 
+/** The default execution mode when no choice has been saved. */
+export function initialRunnerExecution(available: boolean): 'vm' | 'container' {
+  return available ? 'vm' : 'container'
+}
+
 /** Local VMs without accessible KVM is an error, never container mode. */
 export function resolveRunnerExecution(
   execution: Execution,
@@ -274,13 +279,11 @@ export async function enrollIncusConnection(
 
 /**
  * Environment for `incus-cleanup.sh`, which retries deleting Incus instances no live worker owns.
+ * Zero active Incus slots also retires the preparation record.
  * Mount scratch `vm-workers` at `/workers`, `vm-preparation/runtime` at `/preparation`, and `INCUS_SUBPATH` read-only at `INCUS_DIR`.
  */
 export function incusCleanupEnv(execution: Execution, capacity: number) {
-  return {
-    INCUS_ACTIVE_SLOTS: String(execution === 'incus' ? capacity : 0),
-    INCUS_PREPARATION_ACTIVE: String(execution === 'incus'),
-  }
+  return { INCUS_ACTIVE_SLOTS: String(execution === 'incus' ? capacity : 0) }
 }
 
 export const INCUS_CLEANUP_PROBE =

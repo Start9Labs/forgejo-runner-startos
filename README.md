@@ -95,7 +95,7 @@ Container mode uses bridge `runner` at `172.18.0.1/24`, with job networks from `
 
 ## Installation and First-Run Flow
 
-Initialization merges settings defaults and raises a critical setup prompt until registration credentials are present. Hardware virtualization availability is checked by opening the service's KVM device. New settings default to container mode without accessible KVM. If **Local VMs** is already selected and KVM becomes unavailable, a critical Configure task blocks startup and main refuses to create any backend. Restore KVM access and save Configure with Local VMs, or explicitly select another execution mode. The saved choice and registration are not automatically changed; the task clears when the selected backend is usable. VM startup failures also never select container mode.
+Initialization merges settings defaults and raises a critical setup prompt until registration credentials are present. Hardware virtualization availability is checked by opening the service's KVM device. Fresh installs default to container mode without accessible KVM. Configure displays the saved execution mode even if its backend is unavailable. If **Local VMs** is already selected and KVM becomes unavailable, a critical Configure task blocks startup and main refuses to create any backend. Restore KVM access and save Configure with Local VMs, or explicitly select another execution mode. The saved choice and registration are not automatically changed; the task clears when the selected backend is usable. VM startup failures also never select container mode.
 
 The hardware floor is two CPU cores and the four-gigabyte memory class. Half the service-visible RAM, rounded down to 128 MiB blocks, forms one guest-memory pool. Configured concurrency must fit a 512 MiB boot floor per simultaneous guest. A lone active job may use the whole pool; new assignments divide fair targets among active and waiting jobs. Idle slots have no VM or guest-memory commitment.
 
@@ -118,6 +118,8 @@ While the local Forgejo is selected and its Actions are disabled, the dependency
 Container readiness checks the controller process and its engine. A separate informational check explains why container mode is selected. Engine failure prevents the controller from polling.
 
 **VM Image Preparation** reports loading while the base image is downloaded and provisioned, success after preparation and cleanup finish, and failure on an error or a dead preparation process. A fresh status marker is required on every service start; a cached prepared image completes this check quickly. The preparation oneshot remains the startup barrier for the memory manager and workers. The progress check never controls their lifetime.
+
+**Incus VM Cleanup** appears if a removed slot or retired Incus image preparation still has an instance record. It retries through the recorded connection and project, retaining the record until deletion is confirmed. This check does not gate the selected execution backend.
 
 An idle VM slot checks its supervisor and runner process and reports **success** with no VM allocated. The visible job-phase check reports **loading** while preparing or running an assigned job; it does not gate workers or the memory manager. Hidden controller readiness remains successful while idle or executing, and starting during memory admission and boot. Active execution additionally checks its hypervisor and mutually authenticated guest Docker API. The memory manager has its own process/control-socket check in Local VMs mode. In Remote Incus mode, "active execution" checks the local tunnel process and the guest Docker API through it; an unreachable Incus server fails service start, since labels need its architecture. `/vm/tunnel.log` in each worker holds tunnel errors. Serial logs distinguish guest provisioning failures. A rejected registration produces the same credential-replacement diagnostic in either mode.
 
@@ -210,5 +212,5 @@ tasks:
       severity: critical,
       when: local Forgejo selected,
     }
-health_checks: [memory-pool, worker-N, runner, execution-mode]
+health_checks: [memory-pool, worker-N, runner, execution-mode, incus-cleanup]
 ```

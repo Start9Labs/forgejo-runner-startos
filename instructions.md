@@ -40,7 +40,7 @@ The Incus server must support VMs, and its API must be reachable from this devic
 3. Set **Project** and **Profile**. The profile must give job VMs a root disk and a network with internet access. **Storage Pool** and **Network** are optional overrides. Set the CPU cores, memory and disk each job VM gets.
 4. Save. Saving connects to the server immediately and reports any problem. The token is used once and not stored. Leave it empty on later saves; enter a new one only to connect to a different server. A rejected save leaves the active connection unchanged.
 
-When changing Incus servers or projects, keep the previous one reachable until its job VMs have been removed. Failed cleanup blocks the affected slot from taking another job.
+When changing Incus servers or projects, keep the previous one reachable until its job VMs have been removed. Failed cleanup blocks the affected slot from taking another job. After reducing concurrency or switching away from Remote Incus, **Incus VM Cleanup** reports whether the leftover VMs have been deleted. Cleanup retries in the background without blocking jobs in the new configuration.
 
 On first start, the runner builds a prepared image on the Incus server, which can take several minutes. Labels follow the Incus server's CPU architecture, and **Enable Emulation** adds the other one. Job VMs reach Forgejo over the Incus server's network: a remote Forgejo must be reachable from there, and the Forgejo on this device only when the Incus server can reach this device. The service does not start while the Incus server is unreachable.
 

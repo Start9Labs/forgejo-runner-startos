@@ -1,6 +1,6 @@
 #!/bin/bash
 set -uo pipefail
-: "${INCUS_ACTIVE_SLOTS:?}" "${INCUS_PREPARATION_ACTIVE:?}"
+: "${INCUS_ACTIVE_SLOTS:?}"
 source /usr/local/libexec/runner-incus-records.sh
 STATUS=/run/incus-cleanup.status
 
@@ -11,7 +11,7 @@ retired_records() {
     slot=$(basename "$(dirname "$record")")
     if [[ "$slot" =~ ^[0-9]+$ ]] && ((slot >= INCUS_ACTIVE_SLOTS)); then printf '%s\n' "$record"; fi
   done
-  if [ "$INCUS_PREPARATION_ACTIVE" != true ] && [ -f /preparation/instance ]; then printf '%s\n' /preparation/instance; fi
+  if ((INCUS_ACTIVE_SLOTS == 0)) && [ -f /preparation/instance ]; then printf '%s\n' /preparation/instance; fi
 }
 
 record_status() {
