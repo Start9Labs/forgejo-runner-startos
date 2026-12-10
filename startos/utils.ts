@@ -17,6 +17,7 @@ import {
   readIncusArchitecture,
   INCUS_DIR,
   INCUS_SUBPATH,
+  incusCleanupEnv,
   type Execution,
 } from '../runtime'
 
@@ -331,4 +332,54 @@ export function runnerInput() {
       default: false,
     }),
   }
+}
+
+function incusRecordMounts() {
+  return sdk.Mounts.of()
+    .mountVolume({
+      volumeId: 'scratch',
+      subpath: './vm-workers',
+      mountpoint: '/workers',
+      readonly: false,
+    })
+    .mountVolume({
+      volumeId: 'scratch',
+      subpath: './vm-preparation/runtime',
+      mountpoint: '/preparation',
+      readonly: false,
+    })
+}
+
+/** A cleanup subcontainer and its environment; null when no retired Incus instance is recorded. */
+export async function incusCleanup(
+  effects: Parameters<typeof sdk.SubContainer.of>[0],
+  execution: Execution,
+  capacity: number,
+) {
+  const env = incusCleanupEnv(execution, capacity)
+  const listed = await sdk.SubContainer.withTemp(
+    effects,
+    { imageId: 'main' },
+    incusRecordMounts(),
+    'incus-cleanup-list',
+    (subcontainer) =>
+      subcontainer.execFail(['/usr/local/bin/incus-cleanup.sh', 'list'], {
+        user: 'root',
+        env,
+        timeout: 10000,
+      }),
+  )
+  if (!String(listed.stdout).trim()) return null
+  const subcontainer = sdk.SubContainer.of(
+    effects,
+    { imageId: 'main' },
+    incusRecordMounts().mountVolume({
+      volumeId: 'main',
+      subpath: INCUS_SUBPATH,
+      mountpoint: INCUS_DIR,
+      readonly: true,
+    }),
+    'incus-cleanup',
+  )
+  return { subcontainer, env }
 }

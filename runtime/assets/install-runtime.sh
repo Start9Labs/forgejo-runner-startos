@@ -16,13 +16,13 @@ rm -rf /var/lib/apt/lists/*
 useradd --create-home --uid 1000 --shell /bin/bash app
 install -d /etc/docker /usr/local/libexec
 ln -s /usr/local/share/ci-runner/daemon.json /etc/docker/daemon.json
-for name in engine vm-worker vm-pool request-vm prepare-vm; do
+for name in engine vm-worker vm-pool request-vm prepare-vm incus-cleanup; do
   suffix=sh
   [ "$name" != vm-pool ] || suffix=py
   ln -s "/usr/local/share/ci-runner/$name.$suffix" "/usr/local/bin/$name.$suffix"
 done
 ln -s /usr/local/share/ci-runner/runc-nested.sh /usr/local/bin/runc-nested
-for name in guest vm incus incus-connect backend; do
+for name in guest vm incus incus-records incus-connect backend; do
   ln -s "/usr/local/share/ci-runner/$name.sh" "/usr/local/libexec/runner-$name.sh"
 done
 ln -s /usr/local/share/ci-runner/docker-client.sh /usr/local/libexec/runner-docker-client.sh

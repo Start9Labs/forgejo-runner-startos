@@ -3,25 +3,13 @@
 VM_BACKEND_LIB=/usr/local/libexec/runner-incus.sh
 VM_DOCKER_LISTEN_ADDRESS=127.0.0.1
 source /usr/local/libexec/runner-guest.sh
+source /usr/local/libexec/runner-incus-records.sh
 guest_recover socat
 export INCUS_CONF="/incus/$INCUS_CONNECTION_ID" INCUS_PROJECT
-INCUS_REMOTE=runner
 # Scopes instance and image names to this installation's client identity.
 INCUS_OWNER="$INCUS_NAME_PREFIX-$(openssl x509 -in "$INCUS_CONF/client.crt" -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f | cut -c1-8)"
 
 incus_cli() { incus --project "$INCUS_PROJECT" "$@" </dev/null; }
-incus_instances() {
-  timeout 60 env INCUS_CONF="/incus/${1:-$INCUS_CONNECTION_ID}" incus --project "${2:-$INCUS_PROJECT}" list "$INCUS_REMOTE:" --format json </dev/null
-}
-# Bounded so an instance that never stops cannot pin its slot.
-incus_delete() {
-  local name=$1 connection=${2:-$INCUS_CONNECTION_ID} project=${3:-$INCUS_PROJECT} instances
-  if timeout 120 env INCUS_CONF="/incus/$connection" incus --project "$project" delete --force "$INCUS_REMOTE:$name" </dev/null; then
-    return 0
-  fi
-  instances=$(incus_instances "$connection" "$project") || return 1
-  jq -e --arg name "$name" 'type == "array" and all(.[]; .name != $name)' <<< "$instances" >/dev/null
-}
 incus_instance_status() { incus query "$INCUS_REMOTE:/1.0/instances/$1?project=$INCUS_PROJECT" </dev/null | jq -r .status; }
 
 incus_launch() {
@@ -46,26 +34,16 @@ incus_tunnel() {
 
 incus_delete_prefixed() {
   local name instances names
-  instances=$(incus_instances) || return 1
+  instances=$(incus_instances "$INCUS_CONNECTION_ID" "$INCUS_PROJECT") || return 1
   names=$(jq -er 'map(.name) | join("\n")' <<< "$instances") || return 1
   while read -r name; do
-    if [[ "$name" == "$1"* ]]; then incus_delete "$name" || return 1; fi
+    if [[ "$name" == "$1"* ]]; then incus_delete "$name" "$INCUS_CONNECTION_ID" "$INCUS_PROJECT" || return 1; fi
   done <<< "$names"
 }
 
 vm_dispose() {
   vm_stop_process
-  local name connection project
-  if [ -f /vm/instance ]; then
-    name=$(jq -er .name /vm/instance) || return 1
-    connection=$(jq -er .connectionId /vm/instance) || return 1
-    project=$(jq -er .project /vm/instance) || return 1
-    if ! incus_delete "$name" "$connection" "$project"; then
-      echo "Could not delete Incus instance $name" >&2
-      return 1
-    fi
-    rm -f /vm/instance
-  fi
+  incus_dispose_record /vm/instance || return 1
   rm -rf /data/tls /data/user-data /vm/tunnel.log
 }
 

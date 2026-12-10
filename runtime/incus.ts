@@ -16,6 +16,20 @@ const UNREACHABLE = 'Could not connect to the Incus server'
 export const EXECUTIONS = ['vm', 'container', 'incus'] as const
 export type Execution = (typeof EXECUTIONS)[number]
 
+function incusJobResource(min: number, max: number, fallback: number) {
+  return {
+    input: { min, max, default: fallback, integer: true },
+    schema: z.number().int().min(min).max(max).catch(fallback),
+  }
+}
+
+/** Inclusive bounds and defaults for both forms and saved job resources. */
+export const INCUS_JOB_RESOURCES = {
+  cpuCores: incusJobResource(1, 256, 2),
+  memoryGiB: incusJobResource(1, 1024, 4),
+  diskGiB: incusJobResource(8, 4096, 32),
+}
+
 /** Saved Remote Incus settings; `fingerprint` and `connectionId` are empty until enrolled. */
 export const incusSettingsShape = z.looseObject({
   url: z.string().catch(''),
@@ -25,9 +39,9 @@ export const incusSettingsShape = z.looseObject({
   profile: z.string().catch('default'),
   storagePool: z.string().catch(''),
   network: z.string().catch(''),
-  cpuCores: z.number().int().min(1).max(256).catch(2),
-  memoryGiB: z.number().int().min(1).max(1024).catch(4),
-  diskGiB: z.number().int().min(8).max(4096).catch(32),
+  cpuCores: INCUS_JOB_RESOURCES.cpuCores.schema,
+  memoryGiB: INCUS_JOB_RESOURCES.memoryGiB.schema,
+  diskGiB: INCUS_JOB_RESOURCES.diskGiB.schema,
 })
 export type IncusSettings = z.infer<typeof incusSettingsShape>
 export const INCUS_DEFAULTS = incusSettingsShape.parse({})
@@ -82,7 +96,7 @@ export function isIncusName(value: string) {
   return !value || INCUS_NAME.test(value)
 }
 
-/** Null for an id no enrollment produced. */
+/** A relative path for a well-formed connection ID; null otherwise. */
 export function incusConnectionSubpath(connectionId: string) {
   return INCUS_CONNECTION.test(connectionId)
     ? `${INCUS_SUBPATH}/${connectionId}`
@@ -200,6 +214,7 @@ export async function readIncusArchitecture(
  * Trusts this runner's client certificate on the Incus server and publishes an
  * immutable connection directory under the writable `INCUS_DIR` mount.
  * Without a token, keeps the current connection's trust and only repoints its address.
+ * Later token addresses cannot delay enrollment after one responds.
  * A failed enrollment leaves every published connection unchanged.
  * Published connections must be retained: workers dispose guests through their originating connection.
  */
@@ -260,4 +275,46 @@ export async function enrollIncusConnection(
     }
   }
   return { fingerprint, connectionId, ...architecture }
+}
+
+/**
+ * Environment for `incus-cleanup.sh`, which retries deleting Incus instances no live worker owns.
+ * Mount scratch `vm-workers` at `/workers`, `vm-preparation/runtime` at `/preparation`, and `INCUS_SUBPATH` read-only at `INCUS_DIR`.
+ */
+export function incusCleanupEnv(execution: Execution, capacity: number) {
+  return {
+    INCUS_ACTIVE_SLOTS: String(execution === 'incus' ? capacity : 0),
+    INCUS_PREPARATION_ACTIVE: String(execution === 'incus'),
+  }
+}
+
+export const INCUS_CLEANUP_PROBE =
+  'read -r pid state count < /run/incus-cleanup.status; kill -0 "$pid"; grep -qF /usr/local/bin/incus-cleanup.sh /proc/$pid/cmdline; printf "%s %s" "$state" "$count"'
+
+/** Unconfirmed deletions stay a failure until the server confirms them. */
+export function incusCleanupState(exitCode: number | null, status: string) {
+  const [state] = status.split(' ')
+  if (exitCode !== 0) {
+    return {
+      result: 'failure',
+      message: 'Incus VM cleanup is not running',
+    } as const
+  }
+  if (state === 'done') {
+    return {
+      result: 'success',
+      message: 'Leftover Incus VMs are deleted',
+    } as const
+  }
+  if (state === 'pending') {
+    return {
+      result: 'loading',
+      message: 'Deleting Incus VMs left by a previous configuration',
+    } as const
+  }
+  return {
+    result: 'failure',
+    message:
+      'Incus VMs left by a previous configuration could not be deleted yet. Retrying until their Incus server confirms deletion.',
+  } as const
 }

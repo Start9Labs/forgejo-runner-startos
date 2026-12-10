@@ -8,6 +8,8 @@ import {
   vmPreparationState,
   vmPoolState,
   incusEnv,
+  INCUS_CLEANUP_PROBE,
+  incusCleanupState,
   INCUS_DIR,
   INCUS_SUBPATH,
 } from '../runtime'
@@ -30,6 +32,7 @@ import {
   installLocalHosts,
   forgejoConnection,
   incusArchitecture,
+  incusCleanup,
   ROOT_CA_PATH,
 } from './utils'
 
@@ -61,6 +64,33 @@ export const main = sdk.setupMain(async ({ effects }) => {
     RUNNER_CONFIGURE_ACTION: i18n('Configure'),
     RUNNER_ROOT_CA: ROOT_CA_PATH,
     RUNNER_LOCAL_HOSTS: JSON.stringify(localHosts),
+  }
+  let base = sdk.Daemons.of(effects)
+  const cleanup = await incusCleanup(effects, backend, store.capacity)
+  if (cleanup) {
+    base = base.addDaemon('incus-cleanup', {
+      subcontainer: cleanup.subcontainer,
+      exec: {
+        command: ['/usr/local/bin/incus-cleanup.sh', 'serve'],
+        user: 'root',
+        env: cleanup.env,
+      },
+      ready: {
+        display: i18n('Incus VM Cleanup'),
+        fn: async () => {
+          const status = await cleanup.subcontainer.exec(
+            ['sh', '-ec', INCUS_CLEANUP_PROBE],
+            { user: 'root', timeout: 5000 },
+          )
+          const health = incusCleanupState(
+            status.exitCode,
+            String(status.stdout).trim(),
+          )
+          return { ...health, message: i18n(health.message) }
+        },
+      },
+      requires: [],
+    }) as typeof base
   }
   if (backend === 'container') {
     const controllerPath = './controller/container'
@@ -98,7 +128,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     await installLocalHosts(engine, localHosts)
     await installLocalHosts(controller, localHosts)
     const rejection = rejectedUuid(controllerPath)
-    return sdk.Daemons.of(effects)
+    return base
       .addOneshot('prepare-controller', {
         subcontainer: controller,
         exec: {
@@ -277,7 +307,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       VM_CPU_CORES: String(preparationResources.cpuCores),
     }
   }
-  let daemons = sdk.Daemons.of(effects)
+  let daemons = base
     .addOneshot('prepare-vm', {
       subcontainer: preparer,
       exec: {

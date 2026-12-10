@@ -76,6 +76,11 @@ const dict = {
   'Local VMs are selected, but KVM is unavailable. Restore KVM access, or run Configure to select another execution mode.': 89,
   'The Incus address must be an https:// address': 90,
   'Could not connect to the Incus server': 91,
+  'Incus VM Cleanup': 92,
+  'Incus VM cleanup is not running': 93,
+  'Leftover Incus VMs are deleted': 94,
+  'Deleting Incus VMs left by a previous configuration': 95,
+  'Incus VMs left by a previous configuration could not be deleted yet. Retrying until their Incus server confirms deletion.': 96,
 }
 
 export type I18nKey = keyof typeof dict
