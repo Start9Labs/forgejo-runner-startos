@@ -3,7 +3,6 @@ import { z } from '@start9labs/start-sdk'
 export const INCUS_DIR = '/incus'
 export const INCUS_SUBPATH = './incus'
 export const INCUS_NAME_PATTERN = '[A-Za-z0-9][A-Za-z0-9_.-]*'
-const INCUS_NAME = new RegExp(`^${INCUS_NAME_PATTERN}$`)
 const INCUS_CONNECTION = /^[a-f0-9]{64}$/
 const STAGED_DIR = '/run/incus-enrollment'
 const KVM_UNAVAILABLE =
@@ -90,10 +89,6 @@ export function resolveIncusAddress(
     !hasScheme && /:\d+$/.test(trimmed.split(/[/?#]/, 1)[0])
   const port = url.port || (hasScheme || hasExplicitBarePort ? '443' : '8443')
   return { address: `https://${url.hostname}:${port}` }
-}
-
-export function isIncusName(value: string) {
-  return !value || INCUS_NAME.test(value)
 }
 
 /** A relative path for a well-formed connection ID; null otherwise. */

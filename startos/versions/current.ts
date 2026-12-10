@@ -1,5 +1,4 @@
 import { VersionInfo, IMPOSSIBLE, FileHelper, z } from '@start9labs/start-sdk'
-import { storeJson } from '../fileModels/store.json'
 import { sdk } from '../sdk'
 import { legacyExecution } from '../../runtime'
 
@@ -34,7 +33,7 @@ Au premier démarrage après la mise à jour, l'image des VM locales est prépar
     up: async ({ effects }) => {
       const store = await legacyStore.read().once()
       const execution = store && legacyExecution(store)
-      if (execution) await storeJson.merge(effects, { execution })
+      if (execution) await legacyStore.merge(effects, { execution })
     },
     down: IMPOSSIBLE,
   },

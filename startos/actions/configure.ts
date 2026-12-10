@@ -5,7 +5,6 @@ import {
   INCUS_DEFAULTS,
   INCUS_JOB_RESOURCES,
   INCUS_NAME_PATTERN,
-  isIncusName,
 } from '../../runtime'
 import {
   runnerInput,
@@ -138,10 +137,8 @@ export const configure = sdk.Action.withInput(
     const store = await storeJson.read().once()
     if (!store) return null
     const { fingerprint, connectionId, ...incus } = store.incus
-    const execution =
-      store.execution === 'vm' && !(await virtualizationAvailable(effects))
-        ? 'container'
-        : store.execution
+    // Prefill preserves the saved execution mode when its backend is unavailable.
+    const { execution } = store
     return {
       forgejo: store.remoteUrl
         ? { selection: 'remote' as const, value: { url: store.remoteUrl } }
@@ -173,13 +170,8 @@ export const configure = sdk.Action.withInput(
     let incus = {}
     if (execution.selection === 'incus') {
       const { token, ...settings } = execution.value
-      const names = [
-        settings.project,
-        settings.profile,
-        settings.storagePool ?? '',
-        settings.network ?? '',
-      ]
-      if (!names.every(isIncusName)) {
+      // SDK 4.1 accepts empty strings in required text fields.
+      if (!settings.project || !settings.profile) {
         throw new Error(incusNamePattern.description)
       }
       const url = incusAddress(settings.url ?? '')

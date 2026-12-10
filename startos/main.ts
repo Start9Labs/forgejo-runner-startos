@@ -65,33 +65,34 @@ export const main = sdk.setupMain(async ({ effects }) => {
     RUNNER_ROOT_CA: ROOT_CA_PATH,
     RUNNER_LOCAL_HOSTS: JSON.stringify(localHosts),
   }
-  let base = sdk.Daemons.of(effects)
   const cleanup = await incusCleanup(effects, backend, store.capacity)
-  if (cleanup) {
-    base = base.addDaemon('incus-cleanup', {
-      subcontainer: cleanup.subcontainer,
-      exec: {
-        command: ['/usr/local/bin/incus-cleanup.sh', 'serve'],
-        user: 'root',
-        env: cleanup.env,
-      },
-      ready: {
-        display: i18n('Incus VM Cleanup'),
-        fn: async () => {
-          const status = await cleanup.subcontainer.exec(
-            ['sh', '-ec', INCUS_CLEANUP_PROBE],
-            { user: 'root', timeout: 5000 },
-          )
-          const health = incusCleanupState(
-            status.exitCode,
-            String(status.stdout).trim(),
-          )
-          return { ...health, message: i18n(health.message) }
-        },
-      },
-      requires: [],
-    }) as typeof base
-  }
+  const base = sdk.Daemons.of(effects).addDaemon('incus-cleanup', () =>
+    cleanup
+      ? {
+          subcontainer: cleanup.subcontainer,
+          exec: {
+            command: ['/usr/local/bin/incus-cleanup.sh', 'serve'],
+            user: 'root',
+            env: cleanup.env,
+          },
+          ready: {
+            display: i18n('Incus VM Cleanup'),
+            fn: async () => {
+              const status = await cleanup.subcontainer.exec(
+                ['sh', '-ec', INCUS_CLEANUP_PROBE],
+                { user: 'root', timeout: 5000 },
+              )
+              const health = incusCleanupState(
+                status.exitCode,
+                String(status.stdout).trim(),
+              )
+              return { ...health, message: i18n(health.message) }
+            },
+          },
+          requires: [],
+        }
+      : null,
+  )
   if (backend === 'container') {
     const controllerPath = './controller/container'
     const engine = sdk.SubContainer.of(
@@ -342,46 +343,47 @@ export const main = sdk.setupMain(async ({ effects }) => {
       },
       requires: [],
     })
-  if (backend === 'vm') {
-    const memoryPool = sdk.SubContainer.of(
-      effects,
-      { imageId: 'main' },
-      sdk.Mounts.of()
-        .mountVolume({
-          volumeId: 'scratch',
-          subpath: './vm-pool',
-          mountpoint: '/pool',
-          readonly: false,
-        })
-        .mountVolume({
-          volumeId: 'scratch',
-          subpath: './vm-workers',
-          mountpoint: '/workers',
-          readonly: true,
-        }),
-      'vm-memory-pool',
-    )
-    daemons = daemons.addDaemon('memory-pool', {
-      subcontainer: memoryPool,
-      exec: {
-        command: ['python3', '-B', '/usr/local/bin/vm-pool.py', 'serve'],
-        user: 'root',
-        env: backendEnv,
-      },
-      ready: {
-        display: i18n('Guest Memory Pool'),
-        fn: async () => {
-          const status = await memoryPool.exec(['sh', '-ec', VM_POOL_PROBE], {
-            user: 'root',
-            timeout: 10000,
+    .addDaemon('memory-pool', () => {
+      if (backend !== 'vm') return null
+      const memoryPool = sdk.SubContainer.of(
+        effects,
+        { imageId: 'main' },
+        sdk.Mounts.of()
+          .mountVolume({
+            volumeId: 'scratch',
+            subpath: './vm-pool',
+            mountpoint: '/pool',
+            readonly: false,
           })
-          const health = vmPoolState(status.exitCode)
-          return { ...health, message: i18n(health.message) }
+          .mountVolume({
+            volumeId: 'scratch',
+            subpath: './vm-workers',
+            mountpoint: '/workers',
+            readonly: true,
+          }),
+        'vm-memory-pool',
+      )
+      return {
+        subcontainer: memoryPool,
+        exec: {
+          command: ['python3', '-B', '/usr/local/bin/vm-pool.py', 'serve'],
+          user: 'root',
+          env: backendEnv,
         },
-      },
-      requires: ['prepare-vm'],
-    }) as typeof daemons
-  }
+        ready: {
+          display: i18n('Guest Memory Pool'),
+          fn: async () => {
+            const status = await memoryPool.exec(['sh', '-ec', VM_POOL_PROBE], {
+              user: 'root',
+              timeout: 10000,
+            })
+            const health = vmPoolState(status.exitCode)
+            return { ...health, message: i18n(health.message) }
+          },
+        },
+        requires: ['prepare-vm'],
+      }
+    })
   for (let slot = 0; slot < store.capacity; slot++) {
     const port = 23750 + slot
     const controllerPath = `./controller/workers/${slot}`

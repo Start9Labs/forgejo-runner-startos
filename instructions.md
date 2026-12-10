@@ -58,7 +58,7 @@ Saving **Configure** interrupts active jobs and restarts execution. **Concurrent
 
 The first use of an image downloads it. Container mode retains image caches; VM job caches disappear with the job, so use workflow-managed external caches or artifact storage where appropriate. The runner fetches `uses:` action sources separately for each job in either mode.
 
-Enable **Enable Emulation** to serve the other CPU architecture. On an x86_64 device, this adds `linux-arm64`; on an ARM64 device it adds `linux-amd64`. Emulated jobs are slower. Labels must use `name:docker://image`; host-execution labels are unsupported.
+Enable **Enable Emulation** to serve the other CPU architecture. When jobs run on x86_64, this adds `linux-arm64`; when they run on ARM64, it adds `linux-amd64`. Emulated jobs are slower. Labels must use `name:docker://image`; host-execution labels are unsupported.
 
 ## Docker builds
 
