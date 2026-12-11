@@ -42,7 +42,7 @@ The Incus server must support VMs, and its API must be reachable from this devic
 
 When changing Incus servers or projects, keep the previous one reachable until its job VMs have been removed. Failed cleanup blocks the affected slot from taking another job. After reducing concurrency or switching away from Remote Incus, **Incus VM Cleanup** reports whether the leftover VMs have been deleted. Cleanup retries in the background without blocking jobs in the new configuration.
 
-On first start, the runner builds a prepared image on the Incus server, which can take several minutes. Labels follow the Incus server's CPU architecture, and **Enable Emulation** adds the other one. Job VMs reach Forgejo over the Incus server's network: a remote Forgejo must be reachable from there, and the Forgejo on this device only when the Incus server can reach this device. The service does not start while the Incus server is unreachable.
+On first start, the runner builds a prepared image on the Incus server, which can take several minutes. Labels follow the Incus server's CPU architecture, and **Enable Emulation** adds the other one. Job VMs reach Forgejo over the Incus server's network. If **Forgejo Instance** is **This server**, the job network needs a route to the StartOS bridge address. Otherwise, choose **Remote server** and supply a Forgejo URL reachable from both devices. The service does not start while the Incus server is unreachable.
 
 ## Choosing execution mode
 

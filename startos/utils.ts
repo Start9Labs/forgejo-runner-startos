@@ -60,7 +60,7 @@ export function remoteForgejoUrl(url: string) {
   return url.trim().replace(/\/+$/, '')
 }
 
-// Local hosts map Forgejo's mDNS names to the OS bridge in job containers.
+// Job containers on remote engines do not inherit the StartOS resolver.
 export async function forgejoConnection(
   effects: Parameters<typeof sdk.SubContainer.of>[0],
   remoteUrl: string,
@@ -80,23 +80,28 @@ export async function forgejoConnection(
         'Forgejo is not yet reachable on the internal network. The runner will connect once its Forgejo dependency is running.',
       ),
     )
+  const url = `http://${bridge}`
+  const bridgeHostname = new URL(url).hostname
   const osIp = await sdk.getOsIp(effects)
   const localHosts = await sdk.host
     .get(effects, { packageId: 'forgejo', hostId: forgejoHostId }, (host) =>
       [
-        ...new Set(
-          Object.values(host?.bindings[uiPort]?.interfaces ?? {})
+        ...new Set([
+          bridgeHostname,
+          ...Object.values(host?.bindings[uiPort]?.interfaces ?? {})
             .flatMap((iface) =>
               iface.addressInfo
                 .filter({ kind: 'mdns' })
                 .format('hostname-info'),
             )
-            .map((address) => `${address.hostname}:${osIp}`),
-        ),
-      ].sort(),
+            .map(({ hostname }) => hostname),
+        ]),
+      ]
+        .sort()
+        .map((hostname) => `${hostname}:${osIp}`),
     )
     .const()
-  return { url: `http://${bridge}`, localHosts }
+  return { url, localHosts }
 }
 
 export function runnerBackend(execution: Execution, available: boolean) {

@@ -171,10 +171,6 @@ export const configure = sdk.Action.withInput(
     let incus = {}
     if (execution.selection === 'incus') {
       const { token, ...settings } = execution.value
-      // SDK 4.1 accepts empty strings in required text fields.
-      if (!settings.project || !settings.profile) {
-        throw new Error(incusNamePattern.description)
-      }
       const url = incusAddress(settings.url ?? '')
       const connectionId = await storeJson
         .read((store) => store.incus.connectionId)
