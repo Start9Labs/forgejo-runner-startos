@@ -11,7 +11,7 @@ const legacyStore = FileHelper.json(
 )
 
 export const current = VersionInfo.of({
-  version: '13.3.0:1',
+  version: '13.3.0:2',
   releaseNotes: {
     en_US: `Jobs can now run in disposable VMs on a remote Incus server. Configure replaces the Virtualization switch with an Execution choice: Local VMs, Local containers or Remote Incus. Existing settings keep their mode.
 
