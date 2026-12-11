@@ -59,7 +59,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       effects,
       { imageId: 'main' },
       sdk.Mounts.of().mountVolume({
-        volumeId: 'scratch',
+        volume: sdk.volumes.scratch,
         subpath: './container',
         mountpoint: '/scratch',
         readonly: false,
@@ -71,13 +71,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
       { imageId: 'main' },
       sdk.Mounts.of()
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: controllerPath,
           mountpoint: '/data',
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: './container',
           mountpoint: '/scratch',
           readonly: false,
@@ -212,19 +212,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
     { imageId: 'main' },
     sdk.Mounts.of()
       .mountVolume({
-        volumeId: 'scratch',
+        volume: sdk.volumes.scratch,
         subpath: './vm-images',
         mountpoint: '/cache',
         readonly: false,
       })
       .mountVolume({
-        volumeId: 'scratch',
+        volume: sdk.volumes.scratch,
         subpath: './vm-preparation/runtime',
         mountpoint: '/vm',
         readonly: false,
       })
       .mountVolume({
-        volumeId: 'scratch',
+        volume: sdk.volumes.scratch,
         subpath: './vm-preparation/control',
         mountpoint: '/data',
         readonly: false,
@@ -249,13 +249,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
     { imageId: 'main' },
     sdk.Mounts.of()
       .mountVolume({
-        volumeId: 'scratch',
+        volume: sdk.volumes.scratch,
         subpath: './vm-pool',
         mountpoint: '/pool',
         readonly: false,
       })
       .mountVolume({
-        volumeId: 'scratch',
+        volume: sdk.volumes.scratch,
         subpath: './vm-workers',
         mountpoint: '/workers',
         readonly: true,
@@ -286,10 +286,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
           starting: 1000,
           failure: 5000,
         }),
-        fn: async () => {
+        fn: async (signal) => {
           const status = await preparer.exec(
             ['sh', '-ec', VM_PREPARATION_PROBE],
-            { user: 'root', timeout: 5000 },
+            { user: 'root', timeout: 5000, abort: signal },
           )
           const phase = String(status.stdout).trim()
           const health = vmPreparationState(status.exitCode, phase)
@@ -307,10 +307,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
       },
       ready: {
         display: i18n('Guest Memory Pool'),
-        fn: async () => {
+        fn: async (signal) => {
           const status = await memoryPool.exec(['sh', '-ec', VM_POOL_PROBE], {
             user: 'root',
             timeout: 10000,
+            abort: signal,
           })
           const health = vmPoolState(status.exitCode)
           return { ...health, message: i18n(health.message) }
@@ -326,25 +327,25 @@ export const main = sdk.setupMain(async ({ effects }) => {
       { imageId: 'main' },
       sdk.Mounts.of()
         .mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: './vm-pool',
           mountpoint: '/pool',
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: './vm-images',
           mountpoint: '/base',
           readonly: true,
         })
         .mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: `./vm-workers/${slot}`,
           mountpoint: '/vm',
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: controllerPath,
           mountpoint: '/data',
           readonly: false,
@@ -354,7 +355,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     await installRootCa(guest, rootCa)
     await installLocalHosts(guest, localHosts)
     const rejection = rejectedUuid(controllerPath)
-    const jobHealth = async () => {
+    const jobHealth = async (signal: AbortSignal) => {
       if ((await rejection.read().once())?.trim() === store.runnerUuid) {
         return {
           result: 'failure',
@@ -365,7 +366,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       }
       const status = await guest.exec(
         ['sh', '-ec', vmJobProbe(port, 'forgejo-runner')],
-        { user: 'root', timeout: 5000 },
+        { user: 'root', timeout: 5000, abort: signal },
       )
       const phase = String(status.stdout).trim()
       const health = vmJobState(status.exitCode, phase)
@@ -394,8 +395,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
         ready: {
           display: null,
           gracePeriod: 300000,
-          fn: async () => {
-            const health = await jobHealth()
+          fn: async (signal) => {
+            const health = await jobHealth(signal)
             return health.result === 'loading'
               ? { ...health, result: 'success' }
               : health
@@ -412,8 +413,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
             loading: 1000,
             starting: 1000,
           }),
-          fn: async () => {
-            const health = await jobHealth()
+          fn: async (signal) => {
+            const health = await jobHealth(signal)
             return health.result === 'starting'
               ? { ...health, result: 'loading' }
               : health

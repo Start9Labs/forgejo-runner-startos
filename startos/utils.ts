@@ -40,13 +40,13 @@ export type RunnerSettings = {
 
 export const mount = sdk.Mounts.of()
   .mountVolume({
-    volumeId: 'main',
+    volume: sdk.volumes.main,
     subpath: null,
     mountpoint: DATA_DIR,
     readonly: false,
   })
   .mountVolume({
-    volumeId: 'scratch',
+    volume: sdk.volumes.scratch,
     subpath: null,
     mountpoint: SCRATCH_DIR,
     readonly: false,
@@ -126,7 +126,7 @@ export async function vmDiskSize(
     effects,
     { imageId: 'main' },
     sdk.Mounts.of().mountVolume({
-      volumeId: 'scratch',
+      volume: sdk.volumes.scratch,
       subpath: null,
       mountpoint: '/scratch',
       readonly: false,
