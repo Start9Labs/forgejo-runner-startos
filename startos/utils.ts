@@ -10,7 +10,15 @@ import {
   guestDiskGiB,
   guestResources,
   resolveRunnerLabels,
-  resolveRunnerBackend,
+  resolveRunnerExecution,
+  resolveIncusAddress,
+  incusConnectionSubpath,
+  enrollIncusConnection,
+  readIncusArchitecture,
+  INCUS_DIR,
+  INCUS_SUBPATH,
+  incusCleanupEnv,
+  type Execution,
 } from '../runtime'
 
 export {
@@ -30,12 +38,8 @@ export const JOB_SCRATCH_DIR = `${SCRATCH_DIR}/jobs`
 export const RUNTIME_DIR = `${SCRATCH_DIR}/run`
 export const DOCKER_HOST = `unix://${RUNTIME_DIR}/docker.sock`
 export type RunnerSettings = {
-  runnerUuid: string
-  runnerToken: string
   labels: string
-  capacity: number
   emulation: boolean
-  virtualization: boolean
 }
 
 export const mount = sdk.Mounts.of()
@@ -56,7 +60,7 @@ export function remoteForgejoUrl(url: string) {
   return url.trim().replace(/\/+$/, '')
 }
 
-// Local hosts map Forgejo's mDNS names to the OS bridge in job containers.
+// Job containers on remote engines do not inherit the StartOS resolver.
 export async function forgejoConnection(
   effects: Parameters<typeof sdk.SubContainer.of>[0],
   remoteUrl: string,
@@ -76,29 +80,113 @@ export async function forgejoConnection(
         'Forgejo is not yet reachable on the internal network. The runner will connect once its Forgejo dependency is running.',
       ),
     )
+  const url = `http://${bridge}`
+  const bridgeHostname = new URL(url).hostname
   const osIp = await sdk.getOsIp(effects)
   const localHosts = await sdk.host
     .get(effects, { packageId: 'forgejo', hostId: forgejoHostId }, (host) =>
       [
-        ...new Set(
-          Object.values(host?.bindings[uiPort]?.interfaces ?? {})
+        ...new Set([
+          bridgeHostname,
+          ...Object.values(host?.bindings[uiPort]?.interfaces ?? {})
             .flatMap((iface) =>
               iface.addressInfo
                 .filter({ kind: 'mdns' })
                 .format('hostname-info'),
             )
-            .map((address) => `${address.hostname}:${osIp}`),
-        ),
-      ].sort(),
+            .map(({ hostname }) => hostname),
+        ]),
+      ]
+        .sort()
+        .map((hostname) => `${hostname}:${osIp}`),
     )
     .const()
-  return { url: `http://${bridge}`, localHosts }
+  return { url, localHosts }
 }
 
-export function runnerBackend(virtualization: boolean, available: boolean) {
-  const resolved = resolveRunnerBackend(virtualization, available)
-  if (resolved.error) throw new Error(i18n(resolved.error))
+export function runnerBackend(execution: Execution, available: boolean) {
+  const resolved = resolveRunnerExecution(execution, available)
+  if ('error' in resolved) throw new Error(i18n(resolved.error))
   return resolved.backend
+}
+
+function incusFailure(failure: {
+  error: Parameters<typeof i18n>[0]
+  detail?: string
+}) {
+  const message = i18n(failure.error)
+  return new Error(failure.detail ? `${message}: ${failure.detail}` : message)
+}
+
+export function incusAddress(address: string) {
+  const resolved = resolveIncusAddress(address)
+  if ('error' in resolved) throw incusFailure(resolved)
+  return resolved.address
+}
+
+function connectionSubpath(connectionId: string) {
+  const subpath = incusConnectionSubpath(connectionId)
+  if (!subpath) {
+    throw new Error(
+      i18n('Enter a trust token to connect this runner to the Incus server'),
+    )
+  }
+  return subpath
+}
+
+function incusSubcontainer<T>(
+  effects: Parameters<typeof sdk.SubContainer.of>[0],
+  readonly: boolean,
+  name: string,
+  subpath: string,
+  fn: (
+    subcontainer: Parameters<
+      Parameters<typeof sdk.SubContainer.withTemp>[4]
+    >[0],
+  ) => Promise<T>,
+) {
+  return sdk.SubContainer.withTemp(
+    effects,
+    { imageId: 'main' },
+    sdk.Mounts.of().mountVolume({
+      volume: sdk.volumes.main,
+      subpath,
+      mountpoint: INCUS_DIR,
+      readonly,
+    }),
+    name,
+    fn,
+  )
+}
+
+export async function enrollIncus(
+  effects: Parameters<typeof sdk.SubContainer.of>[0],
+  settings: Parameters<typeof enrollIncusConnection>[1],
+) {
+  const result = await incusSubcontainer(
+    effects,
+    false,
+    'incus-enrollment',
+    INCUS_SUBPATH,
+    (subcontainer) => enrollIncusConnection(subcontainer, settings),
+  )
+  if ('error' in result) throw incusFailure(result)
+  return result
+}
+
+export async function incusArchitecture(
+  effects: Parameters<typeof sdk.SubContainer.of>[0],
+  connectionId: string,
+) {
+  const result = await incusSubcontainer(
+    effects,
+    true,
+    'incus-architecture',
+    connectionSubpath(connectionId),
+    (subcontainer) => readIncusArchitecture(subcontainer, INCUS_DIR),
+  )
+  if ('error' in result) throw incusFailure(result)
+  return result.architecture
 }
 
 export async function virtualizationAvailable(
@@ -164,8 +252,8 @@ export function vmResources(capacity: number) {
   return resources
 }
 
-export function runnerLabels(settings: RunnerSettings) {
-  const resolved = resolveRunnerLabels(settings)
+export function runnerLabels(settings: RunnerSettings, architecture?: string) {
+  const resolved = resolveRunnerLabels(settings, architecture)
   if (resolved.error) throw new Error(i18n(resolved.error))
   return resolved.labels
 }
@@ -233,7 +321,7 @@ export function runnerInput() {
     capacity: Value.number({
       name: i18n('Concurrent Jobs'),
       description: i18n(
-        'Maximum concurrent assignments. Reusable-workflow jobs run sequentially within each assignment. VMs share one guest-memory pool; a job may wait for memory.',
+        'Maximum concurrent assignments. Reusable-workflow jobs run sequentially within each assignment. Local VMs share one guest-memory pool; a job may wait for memory.',
       ),
       required: true,
       default: 1,
@@ -249,4 +337,54 @@ export function runnerInput() {
       default: false,
     }),
   }
+}
+
+function incusRecordMounts() {
+  return sdk.Mounts.of()
+    .mountVolume({
+      volume: sdk.volumes.scratch,
+      subpath: './vm-workers',
+      mountpoint: '/workers',
+      readonly: false,
+    })
+    .mountVolume({
+      volume: sdk.volumes.scratch,
+      subpath: './vm-preparation/runtime',
+      mountpoint: '/preparation',
+      readonly: false,
+    })
+}
+
+/** A cleanup subcontainer and its environment; null when no retired Incus instance is recorded. */
+export async function incusCleanup(
+  effects: Parameters<typeof sdk.SubContainer.of>[0],
+  execution: Execution,
+  capacity: number,
+) {
+  const env = incusCleanupEnv(execution, capacity)
+  const listed = await sdk.SubContainer.withTemp(
+    effects,
+    { imageId: 'main' },
+    incusRecordMounts(),
+    'incus-cleanup-list',
+    (subcontainer) =>
+      subcontainer.execFail(['/usr/local/bin/incus-cleanup.sh', 'list'], {
+        user: 'root',
+        env,
+        timeout: 10000,
+      }),
+  )
+  if (!String(listed.stdout).trim()) return null
+  const subcontainer = sdk.SubContainer.of(
+    effects,
+    { imageId: 'main' },
+    incusRecordMounts().mountVolume({
+      volume: sdk.volumes.main,
+      subpath: INCUS_SUBPATH,
+      mountpoint: INCUS_DIR,
+      readonly: true,
+    }),
+    'incus-cleanup',
+  )
+  return { subcontainer, env }
 }
