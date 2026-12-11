@@ -44,13 +44,13 @@ export type RunnerSettings = {
 
 export const mount = sdk.Mounts.of()
   .mountVolume({
-    volumeId: 'main',
+    volume: sdk.volumes.main,
     subpath: null,
     mountpoint: DATA_DIR,
     readonly: false,
   })
   .mountVolume({
-    volumeId: 'scratch',
+    volume: sdk.volumes.scratch,
     subpath: null,
     mountpoint: SCRATCH_DIR,
     readonly: false,
@@ -144,7 +144,7 @@ function incusSubcontainer<T>(
     effects,
     { imageId: 'main' },
     sdk.Mounts.of().mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath,
       mountpoint: INCUS_DIR,
       readonly,
@@ -209,7 +209,7 @@ export async function vmDiskSize(
     effects,
     { imageId: 'main' },
     sdk.Mounts.of().mountVolume({
-      volumeId: 'scratch',
+      volume: sdk.volumes.scratch,
       subpath: null,
       mountpoint: '/scratch',
       readonly: false,
@@ -337,13 +337,13 @@ export function runnerInput() {
 function incusRecordMounts() {
   return sdk.Mounts.of()
     .mountVolume({
-      volumeId: 'scratch',
+      volume: sdk.volumes.scratch,
       subpath: './vm-workers',
       mountpoint: '/workers',
       readonly: false,
     })
     .mountVolume({
-      volumeId: 'scratch',
+      volume: sdk.volumes.scratch,
       subpath: './vm-preparation/runtime',
       mountpoint: '/preparation',
       readonly: false,
@@ -374,7 +374,7 @@ export async function incusCleanup(
     effects,
     { imageId: 'main' },
     incusRecordMounts().mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath: INCUS_SUBPATH,
       mountpoint: INCUS_DIR,
       readonly: true,

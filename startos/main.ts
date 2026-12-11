@@ -99,7 +99,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       effects,
       { imageId: 'main' },
       sdk.Mounts.of().mountVolume({
-        volumeId: 'scratch',
+        volume: sdk.volumes.scratch,
         subpath: './container',
         mountpoint: '/scratch',
         readonly: false,
@@ -111,13 +111,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
       { imageId: 'main' },
       sdk.Mounts.of()
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: controllerPath,
           mountpoint: '/data',
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: './container',
           mountpoint: '/scratch',
           readonly: false,
@@ -243,13 +243,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const guestMounts = (mounts: ReturnType<typeof sdk.Mounts.of>) =>
     backend === 'incus'
       ? mounts.mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: INCUS_SUBPATH,
           mountpoint: INCUS_DIR,
           readonly: true,
         })
       : mounts.mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: './vm-pool',
           mountpoint: '/pool',
           readonly: false,
@@ -260,19 +260,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
     guestMounts(
       sdk.Mounts.of()
         .mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: './vm-images',
           mountpoint: '/cache',
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: './vm-preparation/runtime',
           mountpoint: '/vm',
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'scratch',
+          volume: sdk.volumes.scratch,
           subpath: './vm-preparation/control',
           mountpoint: '/data',
           readonly: false,
@@ -350,13 +350,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
         { imageId: 'main' },
         sdk.Mounts.of()
           .mountVolume({
-            volumeId: 'scratch',
+            volume: sdk.volumes.scratch,
             subpath: './vm-pool',
             mountpoint: '/pool',
             readonly: false,
           })
           .mountVolume({
-            volumeId: 'scratch',
+            volume: sdk.volumes.scratch,
             subpath: './vm-workers',
             mountpoint: '/workers',
             readonly: true,
@@ -393,19 +393,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
       guestMounts(
         sdk.Mounts.of()
           .mountVolume({
-            volumeId: 'scratch',
+            volume: sdk.volumes.scratch,
             subpath: './vm-images',
             mountpoint: '/base',
             readonly: true,
           })
           .mountVolume({
-            volumeId: 'scratch',
+            volume: sdk.volumes.scratch,
             subpath: `./vm-workers/${slot}`,
             mountpoint: '/vm',
             readonly: false,
           })
           .mountVolume({
-            volumeId: 'main',
+            volume: sdk.volumes.main,
             subpath: controllerPath,
             mountpoint: '/data',
             readonly: false,
