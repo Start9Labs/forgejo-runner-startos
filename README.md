@@ -63,7 +63,9 @@ Persistent configuration and controller state are separate from reconstructible 
 | `scratch/vm-pool`                | `/pool` in manager and workers                              | Host-only control socket and recoverable memory reservations                   |
 | `scratch/container`              | `/scratch` in container engine/controller                   | Persistent image layers, nested build scratch and transient sockets            |
 
-VM jobs bind guest-local `/var/lib/runner-scratch` at `/root/setup-docker-action`, plus the guest resolver and Unix Docker socket. Container jobs use `/scratch/jobs` from the engine filesystem instead. These keep nested Docker storage off layered job roots. A workflow selecting a different nested-daemon directory needs an equivalent scratch arrangement.
+VM jobs bind guest-local `/var/lib/runner-scratch` at `/root/setup-docker-action`, plus the Unix Docker socket. Container jobs use `/scratch/jobs` from the engine filesystem instead. These keep nested Docker storage off layered job roots. A workflow selecting a different nested-daemon directory needs an equivalent scratch arrangement.
+
+Job containers keep the resolver Docker gives the job network, which resolves workflow `services:` by name; no resolver file is bound over `/etc/resolv.conf`. A Docker daemon started inside a job inherits only that loopback resolver, and its default bridge falls back to 8.8.8.8 and 8.8.4.4, which StartOS drops. Every job engine (the container engine, and each Local VM or Remote Incus guest) therefore runs the runtime's `dns-fallback.sh` before Docker starts. It DNATs IPv4 DNS (UDP and TCP port 53) aimed at those two addresses to the engine's first non-loopback IPv4 nameserver. Explicit DNS settings to other servers are untouched; IPv6 fallback resolvers are not redirected.
 
 ## File Models
 
