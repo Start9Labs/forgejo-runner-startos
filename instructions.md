@@ -62,7 +62,7 @@ Enable **Enable Emulation** to serve the other CPU architecture. When jobs run o
 
 ## Docker builds
 
-Jobs receive a Docker socket within their selected execution environment. You can run Docker and Buildx commands, or use a setup action that starts another daemon. Containers listed under a job's `services:` are reachable by their service name. A daemon started inside a job with no DNS settings of its own resolves names through this server's DNS. The standard `/root/setup-docker-action` working directory is backed by build scratch; select an equivalent scratch arrangement if you change it.
+Jobs receive a Docker socket within their selected execution environment. You can run Docker and Buildx commands, or use a setup action that starts another daemon. Containers listed under a job's `services:` are reachable by their service name. A daemon started inside a job with no DNS settings of its own resolves names through the job engine's DNS: this server's for Local VMs and Local containers, the guest's for Remote Incus. IPv4 DNS sent to Docker's fallback addresses `8.8.8.8` and `8.8.4.4` goes to the job engine's DNS, even when a workflow names either address explicitly. The standard `/root/setup-docker-action` working directory is backed by build scratch; select an equivalent scratch arrangement if you change it.
 
 For the workflow's own Forgejo repository, use a checkout action that authenticates with the job token:
 
