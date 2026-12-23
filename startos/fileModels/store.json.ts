@@ -1,6 +1,7 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
 import { DEFAULT_RUNNER_LABELS } from '../utils'
+import { EXECUTIONS, INCUS_DEFAULTS, incusSettingsShape } from '../../runtime'
 
 const shape = z.looseObject({
   // Forgejo v12 connection-model credentials: the runner UUID + token shown on
@@ -15,7 +16,8 @@ const shape = z.looseObject({
   // When true, also advertise a foreign-arch label (pinned via `?platform=`)
   // so this runner serves emulated jobs for the other CPU architecture.
   emulation: z.boolean().catch(false),
-  virtualization: z.boolean().catch(true),
+  execution: z.enum(EXECUTIONS).catch('vm'),
+  incus: incusSettingsShape.catch(() => INCUS_DEFAULTS),
 })
 
 export const storeJson = FileHelper.json(

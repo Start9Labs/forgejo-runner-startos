@@ -2,6 +2,7 @@
   "baseUrl": "https://cloud.debian.org/images/cloud/trixie",
   "release": "20261130-2678",
   "helperImage": "alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+  "incusImage": "images:debian/13/cloud",
   "sha512": {
     "amd64": "f5bb8e84eb2b99de53f38b2cfaad68364bdcebace3007235c367678f03b628d18b09fc20ee214c25c85a6f3e6eb4cdb68fce9978337e8939ca1f35d76ecf8407",
     "arm64": "8254d49dc756d25f7b0f4cf867eeef535882603734e8db258670da42e29cc58dc0c0b72792ae4be26a64aa75d9be80c608cba7e5928822f36394ea2b5ae7a050"
