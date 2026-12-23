@@ -12,4 +12,5 @@ if ! ip link show dev "$RUNNER_BRIDGE" >/dev/null 2>&1; then
 fi
 ip address replace "$RUNNER_BRIDGE_ADDRESS" dev "$RUNNER_BRIDGE"
 ip link set dev "$RUNNER_BRIDGE" up
+/usr/local/libexec/runner-dns-fallback.sh
 exec dockerd "$@"

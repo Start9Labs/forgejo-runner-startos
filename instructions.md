@@ -62,7 +62,9 @@ Enable **Enable Emulation** to serve the other CPU architecture. When jobs run o
 
 ## Docker builds
 
-Jobs receive a Docker socket within their selected execution environment. You can run Docker and Buildx commands, or use a setup action that starts another daemon. The standard `/root/setup-docker-action` working directory is backed by build scratch; select an equivalent scratch arrangement if you change it.
+Jobs receive a Docker socket within their selected execution environment. You can run Docker and Buildx commands, or use a setup action that starts another daemon. Containers listed under a job's `services:` are reachable by their service name. The standard `/root/setup-docker-action` working directory is backed by build scratch; select an equivalent scratch arrangement if you change it.
+
+Docker's fallback DNS goes to this server's DNS for **Local VMs** and **Local containers**. For **Remote Incus**, it uses at most the guest's first two non-loopback IPv4 DNS servers. If those servers don't respond, Docker's fallback does not try the guest's remaining servers. This also applies if your workflow explicitly uses `8.8.8.8` or `8.8.4.4`.
 
 For the workflow's own Forgejo repository, use a checkout action that authenticates with the job token:
 
